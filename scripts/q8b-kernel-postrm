@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+KVER=7.3.6-edge-sc8280xp
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if command -v update-initramfs >/dev/null 2>&1; then update-initramfs -d -k "$KVER" 2>/dev/null || true; fi
+    if [ -x /usr/sbin/update-grub ]; then update-grub >/dev/null 2>&1 || true; fi
+fi
+exit 0

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+KVER=7.3.6-edge-sc8280xp
+if [ "$1" = "configure" ]; then
+    depmod -a "$KVER" 2>/dev/null || true
+    if command -v update-initramfs >/dev/null 2>&1; then
+        update-initramfs -u -k "$KVER" 2>/dev/null || update-initramfs -c -k "$KVER" 2>/dev/null || true
+    fi
+    if [ -x /usr/sbin/update-grub ]; then update-grub >/dev/null 2>&1 || true; fi
+fi
+exit 0

@@ -1,0 +1,108 @@
+name: build-iso
+
+on:
+  workflow_dispatch:
+    inputs:
+      pve_iso_url:
+        description: "Official PVE arm64 ISO URL (empty = auto-resolve the latest arm64 ISO)"
+        required: false
+        default: ""
+      kernel_deb_url:
+        description: "URL of the Q8B kernel deb (empty = auto-resolve from existing releases)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "0 3 * * 1"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xorriso squashfs-tools zstd cpio dpkg-dev ca-certificates curl python3
+
+      - name: Resolve inputs
+        id: resolve
+        env:
+          KERNEL_DEB_URL_IN: ${{ inputs.kernel_deb_url }}
+          PVE_ISO_URL_IN: ${{ inputs.pve_iso_url }}
+        run: |
+          KURL="$KERNEL_DEB_URL_IN"
+          if [ -z "$KURL" ]; then
+            KURL=$(curl -fsSL "https://api.github.com/repos/${{ github.repository }}/releases?per_page=50" \
+              | grep -o '"browser_download_url": *"[^"]*proxmox-kernel-[^"]*-q8b-pve_7.3.6-1q8b1_arm64.deb"' \
+              | head -1 | sed 's/.*"\(https[^"]*\)"/\1/')
+          fi
+          if [ -z "$KURL" ]; then
+            echo "ERROR: no kernel deb URL found; pass kernel_deb_url input" >&2
+            exit 1
+          fi
+          echo "kernel_deb_url=$KURL" >> "$GITHUB_OUTPUT"
+          echo "pve_iso_url=$PVE_ISO_URL_IN" >> "$GITHUB_OUTPUT"
+          echo "kernel deb: $KURL"
+
+      - name: Build Q8B PVE ISO
+        env:
+          KERNEL_DEB_URL: ${{ steps.resolve.outputs.kernel_deb_url }}
+          PVE_ISO_URL: ${{ steps.resolve.outputs.pve_iso_url }}
+          OUT: ${{ github.workspace }}/out
+          WORK: ${{ github.workspace }}/build
+        run: |
+          sudo env KERNEL_DEB_URL="$KERNEL_DEB_URL" PVE_ISO_URL="$PVE_ISO_URL" OUT="$OUT" WORK="$WORK" PATH="$PATH" bash scripts/build-iso-ci.sh
+          sudo chown -R "$(id -u):$(id -g)" out build
+
+      - name: Compute release metadata
+        id: meta
+        run: |
+          VER=$(cat out/pve-iso-version.txt)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER" >> "$GITHUB_OUTPUT"
+          echo "iso=out/pve-q8b-${VER}-arm64.iso" >> "$GITHUB_OUTPUT"
+          echo "sha=out/pve-q8b-${VER}-arm64.iso.sha256" >> "$GITHUB_OUTPUT"
+          cat out/pve-q8b-${VER}-arm64.iso.sha256
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pve-q8b-${{ steps.meta.outputs.version }}-arm64-iso
+          path: |
+            out/pve-q8b-${{ steps.meta.outputs.version }}-arm64.iso.sha256
+            out/debs/*.deb
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Radxa Dragon Q8B — Proxmox VE ${{ steps.meta.outputs.version }}
+          body: |
+            Proxmox VE ${{ steps.meta.outputs.version }} arm64 for the **Radxa Dragon Q8B**
+            (Qualcomm Snapdragon 8cx Gen 3 / SC8280XP), built automatically from the official
+            Proxmox VE arm64 ISO with the Q8B BSP patches.
+
+            * ISO: `pve-q8b-${{ steps.meta.outputs.version }}-arm64.iso`
+            * SHA256: see `pve-q8b-${{ steps.meta.outputs.version }}-arm64.iso.sha256`
+            * Packages: Q8B BSP kernel, `q8b-pve-bsp`, kernel meta packages
+          generate_release_notes: false
+          files: |
+            out/pve-q8b-${{ steps.meta.outputs.version }}-arm64.iso
+            out/pve-q8b-${{ steps.meta.outputs.version }}-arm64.iso.sha256
+            out/debs/*.deb

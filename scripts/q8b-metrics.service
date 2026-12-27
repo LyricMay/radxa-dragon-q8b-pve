@@ -1,0 +1,12 @@
+[Unit]
+Description=Radxa Dragon Q8B PVE hardware metrics patch
+After=pve-manager.service pvedaemon.service
+ConditionPathExists=/usr/share/perl5/PVE/API2/Nodes.pm
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/q8b-pve/apply-metrics.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
