@@ -147,7 +147,7 @@ chmod -R u+w "$TREE"
 echo "=== 5. patch pve-installer.squashfs ==="
 ISQ="$WORK/installer-sq"
 rm -rf "$ISQ"
-unsquashfs -f -d "$ISQ" "$TREE/pve-installer.squashfs" >/dev/null
+unsquashfs -no-xattrs -f -d "$ISQ" "$TREE/pve-installer.squashfs" >/dev/null
 python3 "$REPO/patches/installer/patch-installer.py" "$ISQ"
 # optional: overlay a source-built proxmox-installer deb (from build-pve-from-source.sh)
 PVE_SRC_DEBS="${PVE_SRC_DEBS:-$OUT/debs}"
