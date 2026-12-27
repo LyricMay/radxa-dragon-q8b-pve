@@ -173,8 +173,13 @@ PK="$TREE/proxmox/packages"
 rm -f "$PK"/proxmox-kernel-7.0*.deb "$PK"/proxmox-kernel-7.0_*.deb "$PK"/proxmox-default-kernel_2.1.0_all.deb \
       "$PK"/proxmox-kernel-7.3.6*.deb "$PK"/q8b-pve-bsp_*.deb
 cp -f "$DEBS"/*.deb "$PK/"
-( cd "$PK" && dpkg-scanpackages -m . /dev/null > Packages 2>/dev/null )
-grep -c '^Package: ' "$PK/Packages" | sed 's/^/packages in index: /'
+# The PVE installer installs every *.deb in /proxmox/packages via dpkg, so the
+# Packages index is not strictly required; regenerate it when dpkg-scanpackages
+# is available to keep the directory a valid flat repo.
+if command -v dpkg-scanpackages >/dev/null 2>&1; then
+  ( cd "$PK" && dpkg-scanpackages -m . /dev/null > Packages 2>/dev/null ) || true
+fi
+grep -c '^Package: ' "$PK/Packages" | sed 's/^/packages in index: /' || true
 rm -f "$TREE/answer.toml" "$TREE/auto-installer-mode.toml"
 
 echo "=== 8. build ISO ==="
