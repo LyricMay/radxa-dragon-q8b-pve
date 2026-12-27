@@ -1,0 +1,66 @@
+name: build-iso
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_deb_url:
+        description: "URL of the prebuilt Q8B kernel deb (proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve)"
+        required: false
+        default: "https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/download/kernel-7.3.6-1q8b1/proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve_7.3.6-1q8b1_arm64.deb"
+      pve_iso_url:
+        description: "Official Proxmox VE 9.3 arm64 ISO URL"
+        required: false
+        default: "https://download.proxmox.com/iso/proxmox-ve_9.3-1-arm64.iso"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xorriso squashfs-tools zstd cpio dpkg-dev ca-certificates curl
+
+      - name: Build Q8B PVE ISO
+        env:
+          KERNEL_DEB_URL: ${{ inputs.kernel_deb_url || 'https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/download/kernel-7.3.6-1q8b1/proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve_7.3.6-1q8b1_arm64.deb' }}
+          PVE_ISO_URL: ${{ inputs.pve_iso_url || 'https://download.proxmox.com/iso/proxmox-ve_9.3-1-arm64.iso' }}
+          OUT: ${{ github.workspace }}/out
+          WORK: ${{ github.workspace }}/build
+        run: bash scripts/build-iso-ci.sh
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pve-q8b-9.3-arm64-iso
+          path: |
+            out/pve-q8b-9.3-arm64.iso.sha256
+            out/debs/*.deb
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('Q8B PVE build {0}', github.run_number) }}
+          generate_release_notes: true
+          files: |
+            out/pve-q8b-9.3-arm64.iso
+            out/pve-q8b-9.3-arm64.iso.sha256
+            out/debs/*.deb

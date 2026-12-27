@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+# enable serial console on the Q8B debug UART (ttyMSM0)
+if [ -d /etc/systemd/system ]; then
+    mkdir -p /etc/systemd/system/getty.target.wants
+    ln -sf /lib/systemd/system/serial-getty@.service /etc/systemd/system/getty.target.wants/serial-getty@ttyMSM0.service 2>/dev/null || true
+fi
+# remove the old grub cmdline snippet (replaced by zz-q8b.cfg)
+rm -f /etc/default/grub.d/99-q8b.cfg
+# apply the Q8B hardware metrics patch (CPU/GPU usage/freq/temp in the PVE UI)
+if [ -x /usr/lib/q8b-pve/apply-metrics.sh ]; then
+    /usr/lib/q8b-pve/apply-metrics.sh || true
+fi
+if [ -f /etc/systemd/system/q8b-metrics.service ]; then
+    systemctl enable q8b-metrics.service >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+        systemctl start q8b-metrics.service >/dev/null 2>&1 || true
+    fi
+fi
+# refresh GRUB entries so the Q8B DTB is used
+if [ -x /usr/sbin/update-grub ]; then update-grub >/dev/null 2>&1 || true; fi
+exit 0

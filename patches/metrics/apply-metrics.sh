@@ -1,0 +1,69 @@
+#!/bin/bash
+# Apply the Q8B hardware metrics patch to a PVE host (idempotent).
+#   - /usr/share/perl5/PVE/API2/Nodes.pm : add "q8b" object to /nodes/{node}/status
+#   - /usr/share/pve-manager/index.html.tpl : load pve-q8b-metrics.js
+# Expects /usr/share/perl5/PVE/Q8B/Metrics.pm and
+# /usr/share/pve-manager/js/pve-q8b-metrics.js to be installed already.
+set -e
+
+python3 - <<'PY'
+import os, sys
+
+changed_api = False
+nodes = '/usr/share/perl5/PVE/API2/Nodes.pm'
+if os.path.exists(nodes):
+    s = open(nodes).read()
+    if 'use PVE::Q8B::Metrics;' not in s:
+        lines = s.split('\n')
+        idx = 0
+        for i, l in enumerate(lines):
+            if l.startswith('use PVE::'):
+                idx = i
+        lines.insert(idx + 1, 'use PVE::Q8B::Metrics;')
+        s = '\n'.join(lines)
+        changed_api = True
+    if '$res->{q8b}' not in s:
+        old = """        $res->{rootfs} = {
+            total => $dinfo->{blocks},
+            avail => $dinfo->{bavail},
+            used => $dinfo->{used},
+            free => $dinfo->{blocks} - $dinfo->{used},
+        };
+
+        return $res;"""
+        new = """        $res->{rootfs} = {
+            total => $dinfo->{blocks},
+            avail => $dinfo->{bavail},
+            used => $dinfo->{used},
+            free => $dinfo->{blocks} - $dinfo->{used},
+        };
+
+        $res->{q8b} = eval { PVE::Q8B::Metrics::get_metrics() } // {};
+
+        return $res;"""
+        if old in s:
+            s = s.replace(old, new, 1)
+            changed_api = True
+        else:
+            print("WARN: status return anchor not found in Nodes.pm", file=sys.stderr)
+    if changed_api:
+        open(nodes, 'w').write(s)
+        print("patched PVE/API2/Nodes.pm")
+
+tpl = '/usr/share/pve-manager/index.html.tpl'
+if os.path.exists(tpl):
+    s = open(tpl).read()
+    if 'pve-q8b-metrics.js' not in s:
+        old = '<script type="text/javascript" src="/pve2/js/pvemanagerlib.js?ver=[% version %]-[% manager_mtime %]"></script>'
+        if old in s:
+            s = s.replace(old, old + '\n    <script type="text/javascript" src="/pve2/js/pve-q8b-metrics.js"></script>', 1)
+            open(tpl, 'w').write(s)
+            print("patched pve-manager/index.html.tpl")
+        else:
+            print("WARN: pvemanagerlib.js script tag not found in index.html.tpl", file=sys.stderr)
+PY
+
+# restart the services that load the patched files (only when running)
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl try-restart pvedaemon pveproxy 2>/dev/null || true
+fi
