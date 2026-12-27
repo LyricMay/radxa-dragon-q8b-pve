@@ -43,7 +43,7 @@ jobs:
           OUT: ${{ github.workspace }}/out
           WORK: ${{ github.workspace }}/build
         run: |
-          sudo -E bash scripts/build-iso-ci.sh
+          sudo KERNEL_DEB_URL="$KERNEL_DEB_URL" PVE_ISO_URL="$PVE_ISO_URL" OUT="$OUT" WORK="$WORK" bash scripts/build-iso-ci.sh
           sudo chown -R "$(id -u):$(id -g)" out build
 
       - name: Upload workflow artifact
