@@ -64,7 +64,9 @@ jobs:
           PVE_ISO_URL: ${{ steps.resolve.outputs.pve_iso_url }}
           OUT: ${{ github.workspace }}/out
           WORK: ${{ github.workspace }}/build
-        run: bash scripts/build-iso-ci.sh
+        run: |
+          sudo env KERNEL_DEB_URL="$KERNEL_DEB_URL" PVE_ISO_URL="$PVE_ISO_URL" OUT="$OUT" WORK="$WORK" PATH="$PATH" bash scripts/build-iso-ci.sh
+          sudo chown -R "$(id -u):$(id -g)" out build
 
       - name: Compute release metadata
         id: meta
