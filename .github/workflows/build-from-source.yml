@@ -1,0 +1,64 @@
+name: build-from-source
+
+on:
+  workflow_dispatch:
+    inputs:
+      armbian_build_ref:
+        description: "armbian/build commit (default: 2026-11-22, edge = 7.3.6)"
+        required: false
+        default: "c5a7ea8e4b2f59dbba89f32afc139bb8020353ea"
+  push:
+    tags:
+      - "src-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-from-source-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space and install tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends git curl ca-certificates xorriso squashfs-tools zstd cpio dpkg-dev bzip2 xz-utils
+          df -h /
+
+      - name: Build kernel from source (Armbian build framework)
+        env:
+          ARMBIAN_BUILD_REF: ${{ inputs.armbian_build_ref || 'c5a7ea8e4b2f59dbba89f32afc139bb8020353ea' }}
+          OUT: ${{ github.workspace }}/out
+          WORK: ${{ github.workspace }}/build
+        run: |
+          sudo env ARMBIAN_BUILD_REF="$ARMBIAN_BUILD_REF" OUT="$OUT" WORK="$WORK" PATH="$PATH" bash scripts/build-kernel-from-source.sh
+          sudo chown -R "$(id -u):$(id -g)" out build
+
+      - name: Build Q8B PVE ISO from the source-built kernel
+        env:
+          OUT: ${{ github.workspace }}/out
+          WORK: ${{ github.workspace }}/build
+        run: |
+          KDEB=$(ls out/debs/proxmox-kernel-*-q8b-pve_*_arm64.deb | head -1)
+          echo "using kernel deb: $KDEB"
+          sudo env KERNEL_DEB="$KDEB" OUT="$OUT" WORK="$WORK" PATH="$PATH" bash scripts/build-iso-ci.sh
+          sudo chown -R "$(id -u):$(id -g)" out build
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/src-v') && github.ref_name || format('src-build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/src-v') && github.ref_name || format('Q8B PVE source build {0}', github.run_number) }}
+          generate_release_notes: true
+          files: |
+            out/pve-q8b-9.3-arm64.iso
+            out/pve-q8b-9.3-arm64.iso.sha256
+            out/debs/*.deb

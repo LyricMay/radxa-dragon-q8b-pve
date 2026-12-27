@@ -101,6 +101,19 @@ docs/kernel-audit.md       内核配置与官方 PVE arm64 内核的对比审计
 
 ## 构建
 
+### 源码构建（内核从源码编译）
+
+`scripts/build-kernel-from-source.sh` + `.github/workflows/build-from-source.yml`：
+1. 拉取 `armbian/build`（默认固定到 2026-11-22 的 commit `c5a7ea8e…`，此时 `edge` = `7.3.6-edge-sc8280xp`）
+2. 把 `patches/kernel/q8b-pve.config.fragment`（vhost-net / virtio / vfio_platform）追加进 `config/kernel/linux-sc8280xp-edge.config`
+3. 运行 `./compile.sh kernel BOARD=radxa-dragon-q8b BRANCH=edge RELEASE=trixie KERNEL_CONFIGURE=no`
+4. `scripts/repack-kernel-deb.sh` 把产出的 `linux-image-edge-sc8280xp` + `linux-dtb-edge-sc8280xp` deb 重打包为
+   `proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve_7.3.6-1q8b1_arm64.deb`
+5. 再用 `scripts/build-iso-ci.sh` 出 ISO，发布 Release（`src-build-N`）
+
+> 说明：当前默认的 `build-iso.yml` 走的是“官方 PVE ISO + 已构建内核 deb”的快速路径；
+> `build-from-source.yml` 是完整源码路径（内核 30–60 分钟），两条路径产出同一个 ISO 结构。
+
 - **CI（GitHub Actions）**：`.github/workflows/build-iso.yml`
   - 触发：`workflow_dispatch` 或推送 `v*` tag
   - 拉取官方 `proxmox-ve_9.3-1-arm64.iso`（校验 SHA256）与 Q8B 内核 deb（Release 资产），
