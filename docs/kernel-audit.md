@@ -42,6 +42,9 @@ Q8B 的 cmdline：`console=tty0 console=ttyMSM0,115200n8 clk_ignore_unused pd_ig
 
 ## 优化建议（需要重编内核才能实现，已作为上游项记录）
 
+> 可直接使用的配置片段：`patches/kernel/q8b-pve.config.fragment`（合并进内核 config 后重编）。
+> 运行时无需重编的折中：启动参数加 `preempt=voluntary`（内核已开 PREEMPT_DYNAMIC）。
+
 1. 在 Armbian/Radxa 内核配置中启用：
    `CONFIG_VHOST_MENU=y`、`CONFIG_VHOST=m`、`CONFIG_VHOST_NET=m`、`CONFIG_VHOST_VSOCK=m`、`CONFIG_VHOST_SCSI=m`
    （VM 网络/块设备加速；PVE 官方内核即如此）

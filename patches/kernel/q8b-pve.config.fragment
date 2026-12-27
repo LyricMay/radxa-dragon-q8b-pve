@@ -1,0 +1,26 @@
+# Recommended kernel config additions for a Q8B PVE kernel build
+# (compare with the official PVE arm64 config; see docs/kernel-audit.md).
+# Merge into the Armbian/Radxa 7.3.6-edge-sc8280xp config before building.
+
+# --- VM networking / block acceleration (official PVE arm64 has these as modules) ---
+CONFIG_VHOST_MENU=y
+CONFIG_VHOST=m
+CONFIG_VHOST_NET=m
+CONFIG_VHOST_SCSI=m
+CONFIG_VHOST_VSOCK=m
+CONFIG_VHOST_IOTLB=m
+CONFIG_VHOST_RING=m
+
+# --- allow the kernel to be used as a guest kernel too (nested / VM tests) ---
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_NET=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_SCSI_VIRTIO=y
+
+# --- platform device passthrough (optional, parity with official PVE) ---
+CONFIG_VFIO_PLATFORM=m
+
+# --- closer to the official PVE server preemption model ---
+# (PREEMPT_DYNAMIC is already enabled; the boot parameter preempt=voluntary
+#  achieves the same at runtime without a rebuild.)
+# CONFIG_PREEMPT_LAZY=y
