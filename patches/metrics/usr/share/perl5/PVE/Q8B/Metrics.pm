@@ -81,7 +81,21 @@ sub get_metrics {
         my $sum = 0;
         $sum += $_ for @freqs;
         $res->{cpu_freq_mhz} = int(($sum / @freqs) / 1000 + 0.5);
-        $res->{cpu_freq_max_mhz} = int((read_num('/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq') // 0) / 1000 + 0.5);
+        my $fmax = 0;
+        for my $f (glob('/sys/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_max_freq')) {
+            my $v = read_num($f);
+            $fmax = $v if defined($v) && $v > $fmax;
+        }
+        $res->{cpu_freq_max_mhz} = int($fmax / 1000 + 0.5) if $fmax > 0;
+    }
+
+    # Q8B SoC / CPU identification (official name: Radxa Dragon Q8B, Snapdragon 8cx Gen 3 / SC8280XP)
+    $res->{cpu_model} = 'Qualcomm Snapdragon 8cx Gen 3 (SC8280XP)';
+    my $f0 = read_num('/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq');
+    my $f4 = read_num('/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq');
+    if (defined $f0 && defined $f4) {
+        $res->{cpu_clusters} = '4x Cortex-A78C + 4x Cortex-X1C';
+        $res->{cpu_clusters_freq} = sprintf('4x Cortex-A78C @%.2f GHz + 4x Cortex-X1C @%.2f GHz', $f0 / 1e6, $f4 / 1e6);
     }
 
     # temperatures (hwmon, millidegrees C) -> decide by sensor name
@@ -97,8 +111,8 @@ sub get_metrics {
             $gpu_t = $t if !defined($gpu_t) || $t > $gpu_t;
         }
     }
-    $res->{cpu_temp_c} = int($cpu_t / 100 + 0.5) if defined($cpu_t);
-    $res->{gpu_temp_c} = int($gpu_t / 100 + 0.5) if defined($gpu_t);
+    $res->{cpu_temp_c} = int($cpu_t / 100 + 0.5) / 10 if defined($cpu_t);
+    $res->{gpu_temp_c} = int($gpu_t / 100 + 0.5) / 10 if defined($gpu_t);
 
     # GPU devfreq
     my $df = '/sys/class/devfreq/3d00000.gpu';

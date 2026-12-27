@@ -1,9 +1,10 @@
 #!/bin/bash
-# Build the Radxa Dragon Q8B Proxmox VE 9.3 arm64 ISO.
+# Build the Radxa Dragon Q8B Proxmox VE arm64 ISO from the official PVE ISO.
 #
-# Inputs (environment):
-#   PVE_ISO_URL      official PVE arm64 ISO (default: proxmox-ve_9.3-1-arm64.iso)
-#   PVE_ISO_SHA256   expected SHA256 of the official ISO
+# Inputs (environment, all optional):
+#   PVE_ISO_URL      official PVE arm64 ISO URL (default: auto-resolve the latest
+#                    arm64 ISO from the Proxmox download page)
+#   PVE_ISO_SHA256   expected SHA256 (default: fetch "<url>.sha256")
 #   KERNEL_DEB       path to the prebuilt Q8B kernel deb, or
 #   KERNEL_DEB_URL   URL of the prebuilt Q8B kernel deb
 #   OUT              output directory (default: <repo>/out)
@@ -16,23 +17,39 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 KVER=7.3.6-edge-sc8280xp
 KPKG="proxmox-kernel-${KVER}-q8b-pve"
 KV="7.3.6-1q8b1"
-BSV="1.1.0"
+BSV="1.2.0"
 OUT="${OUT:-$REPO/out}"
 WORK="${WORK:-$REPO/build}"
-PVE_ISO_URL="${PVE_ISO_URL:-https://download.proxmox.com/iso/proxmox-ve_9.3-1-arm64.iso}"
-PVE_ISO_SHA256="${PVE_ISO_SHA256:-a09facb34d2fcc9f5d169a85b55b008784792ac4d6e25901397854251ed0a8de}"
+PVE_ISO_URL="${PVE_ISO_URL:-}"
+PVE_ISO_SHA256="${PVE_ISO_SHA256:-}"
 KERNEL_DEB="${KERNEL_DEB:-}"
 KERNEL_DEB_URL="${KERNEL_DEB_URL:-}"
-ISO_OUT="$OUT/pve-q8b-9.3-arm64.iso"
 
 mkdir -p "$OUT" "$WORK"
 
 echo "=== 1. official PVE arm64 ISO ==="
-ISO="$WORK/pve-9.3-arm64.iso"
+if [ -z "$PVE_ISO_URL" ]; then
+  # resolve the latest arm64 ISO from the Proxmox download page
+  PAGE="$(curl -fsSL --retry 3 https://www.proxmox.com/en/downloads/proxmox-virtual-environment/iso || true)"
+  FN="$(printf '%s' "$PAGE" | grep -oE 'proxmox-ve_[0-9.]+-[0-9]+-arm64\.iso' | sort -uV | tail -1)"
+  [ -n "$FN" ] || { echo "ERROR: cannot resolve the latest PVE arm64 ISO" >&2; exit 1; }
+  PVE_ISO_URL="https://download.proxmox.com/iso/$FN"
+fi
+ISO_FN="$(basename "$PVE_ISO_URL")"
+ISO_VER="$(printf '%s' "$ISO_FN" | sed -nE 's/^proxmox-ve_([0-9.]+-[0-9]+)-arm64\.iso$/\1/p')"
+[ -n "$ISO_VER" ] || ISO_VER="unknown"
+echo "PVE ISO: $PVE_ISO_URL (version $ISO_VER)"
+if [ -z "$PVE_ISO_SHA256" ]; then
+  PVE_ISO_SHA256="$(curl -fsSL --retry 3 "$PVE_ISO_URL.sha256" | awk '{print $1}' | head -1)"
+fi
+[ -n "$PVE_ISO_SHA256" ] || { echo "ERROR: no SHA256 for $PVE_ISO_URL" >&2; exit 1; }
+ISO="$WORK/$ISO_FN"
 if [ ! -f "$ISO" ]; then
   curl -fL --retry 3 -o "$ISO" "$PVE_ISO_URL"
 fi
 echo "$PVE_ISO_SHA256  $ISO" | sha256sum -c -
+echo "$ISO_VER" > "$OUT/pve-iso-version.txt"
+ISO_OUT="$OUT/pve-q8b-${ISO_VER}-arm64.iso"
 
 echo "=== 2. Q8B kernel deb ==="
 if [ -z "$KERNEL_DEB" ] && [ -n "$KERNEL_DEB_URL" ]; then
@@ -71,8 +88,8 @@ Priority: optional
 Depends: $KPKG, pve-firmware
 Provides: linux-image-arm64, linux-image-generic, pve-kernel-7.3.6, wireguard-modules (= 1.0.0)
 Replaces: pve-kernel-7.3.6
-Description: Latest Proxmox Kernel Image (Q8B BSP series 7.3.6)
- Metapackage installing the Q8B BSP kernel from the 7.3.6 series.
+Description: Latest Proxmox Kernel Image (Radxa Dragon Q8B BSP, 7.3.6)
+ Metapackage installing the Radxa Dragon Q8B BSP kernel from the 7.3.6 series.
 CTL
 dpkg-deb --build "$WORK/meta" "$DEBS/${MP}_${KV}_all.deb" >/dev/null
 
@@ -88,8 +105,8 @@ Maintainer: Q8B BSP <root@q8b-pve.local>
 Section: admin
 Priority: optional
 Depends: $MP
-Description: Default Proxmox Kernel Image (Q8B BSP)
- Metapackage which installs the Q8B BSP kernel series for Proxmox VE.
+Description: Default Proxmox Kernel Image (Radxa Dragon Q8B BSP)
+ Metapackage which installs the Radxa Dragon Q8B BSP kernel series for Proxmox VE.
 CTL
 dpkg-deb --build "$WORK/meta" "$DEBS/${DP}_${DV}_all.deb" >/dev/null
 
@@ -133,7 +150,8 @@ Priority: optional
 Depends: $KPKG, pve-manager (>= 9.0), python3
 Description: Radxa Dragon Q8B BSP for Proxmox VE
  Device tree, GRUB hook, firmware, serial console and CPU/GPU metrics UI
- patch for running Proxmox VE 9.3 arm64 on the Radxa Dragon Q8B (SC8280XP).
+ patch for running Proxmox VE 9.3 arm64 on the Radxa Dragon Q8B
+ (Qualcomm Snapdragon 8cx Gen 3 / SC8280XP).
 CTL
 dpkg-deb --build "$BSP" "$DEBS/${BP}_${BSV}_arm64.deb" >/dev/null
 ls -la "$DEBS"
@@ -149,13 +167,6 @@ ISQ="$WORK/installer-sq"
 rm -rf "$ISQ"
 unsquashfs -no-xattrs -f -d "$ISQ" "$TREE/pve-installer.squashfs" >/dev/null
 python3 "$REPO/patches/installer/patch-installer.py" "$ISQ"
-# optional: overlay a source-built proxmox-installer deb (from build-pve-from-source.sh)
-PVE_SRC_DEBS="${PVE_SRC_DEBS:-$OUT/debs}"
-PINST_DEB="$(ls "$PVE_SRC_DEBS"/proxmox-installer_*_arm64.deb 2>/dev/null | head -1 || true)"
-if [ -n "$PINST_DEB" ]; then
-  echo "overlaying source-built $(basename "$PINST_DEB") into the installer rootfs"
-  dpkg-deb -x "$PINST_DEB" "$ISQ"
-fi
 mksquashfs "$ISQ" "$TREE/pve-installer.squashfs" -comp zstd -noappend -quiet -no-progress
 
 echo "=== 6. rebuild initrd (7.3.6 modules + Q8B firmware + patches) ==="
@@ -183,15 +194,6 @@ PK="$TREE/proxmox/packages"
 rm -f "$PK"/proxmox-kernel-7.0*.deb "$PK"/proxmox-kernel-7.0_*.deb "$PK"/proxmox-default-kernel_2.1.0_all.deb \
       "$PK"/proxmox-kernel-7.3.6*.deb "$PK"/q8b-pve-bsp_*.deb
 cp -f "$DEBS"/*.deb "$PK/"
-# optional: replace official pve-manager / proxmox-first-boot with source-built ones
-for pat in pve-manager proxmox-first-boot; do
-  d="$(ls "$PVE_SRC_DEBS"/${pat}_*.deb 2>/dev/null | head -1 || true)"
-  if [ -n "$d" ]; then
-    rm -f "$PK"/${pat}_*.deb
-    cp -f "$d" "$PK/"
-    echo "using source-built $(basename "$d")"
-  fi
-done
 # The PVE installer installs every *.deb in /proxmox/packages via dpkg, so the
 # Packages index is not strictly required; regenerate it when dpkg-scanpackages
 # is available to keep the directory a valid flat repo.

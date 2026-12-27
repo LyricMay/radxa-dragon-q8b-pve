@@ -5,7 +5,7 @@
 
         initComponent: function () {
             var me = this;
-            me.html = '<div class="q8b-metrics">Q8B 硬件监控: 加载中...</div>';
+            me.html = '<div class="q8b-metrics">Radxa Dragon Q8B 硬件监控: 加载中...</div>';
             me.callParent();
             me.on('afterrender', me.startPolling, me);
             me.on('destroy', me.stopPolling, me);
@@ -75,9 +75,15 @@
                             '</td>'
                         );
                     };
+                    var model = q.cpu_model || 'Qualcomm Snapdragon 8cx Gen 3 (SC8280XP)';
+                    var clusters = q.cpu_clusters || '';
                     me.update(
-                        '<div style="font-weight:bold;margin-bottom:4px;">Q8B 硬件监控</div>' +
-                            '<table><tr>' +
+                        '<div style="font-weight:bold;margin-bottom:4px;">Radxa Dragon Q8B 硬件监控</div>' +
+                            '<table><tr><td style="padding:2px 12px 2px 0;color:#666;">CPU 型号</td>' +
+                            '<td colspan="5" style="padding:2px 0;font-weight:bold;">' +
+                            model +
+                            (clusters ? ' — ' + clusters : '') +
+                            '</td></tr><tr>' +
                             cell('CPU 使用率', cpu) +
                             cell('CPU 频率', freq) +
                             cell('CPU 温度', ctemp) +
@@ -87,6 +93,7 @@
                             cell('GPU 温度', gtemp) +
                             '</tr></table>',
                     );
+                    me.updateLayout();
                 },
             });
         },

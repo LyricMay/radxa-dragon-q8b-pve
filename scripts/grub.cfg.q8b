@@ -23,25 +23,25 @@ fi
 
 
 # ---- Radxa Dragon Q8B BSP entries ----
-menuentry 'Install Proxmox VE (Q8B, Serial Console)' --class debian --class gnu-linux --class gnu --class os {
-    echo    'Loading Proxmox VE Q8B Installer (serial) ...'
-    linux   /boot/linux26 ro ramdisk_size=16777216 rw splash=verbose proxtui console=tty0 console=ttyMSM0,115200n8
+menuentry 'Install Proxmox VE (Radxa Dragon Q8B, Serial Console)' --class debian --class gnu-linux --class gnu --class os {
+    echo    'Loading Proxmox VE installer for Radxa Dragon Q8B (serial) ...'
+    linux   /boot/linux26 ro ramdisk_size=16777216 rw splash=verbose proxtui console=tty0 console=ttyMSM0,115200n8 lsm=landlock,lockdown,yama,integrity,bpf,apparmor
     echo    'Loading initial ramdisk ...'
     initrd  /boot/initrd.img
     devicetree /boot/q8b/sc8280xp-radxa-dragon-q8b.dtb
 }
 
-menuentry 'Install Proxmox VE (Q8B, Graphical)' --class debian --class gnu-linux --class gnu --class os {
-    echo    'Loading Proxmox VE Q8B Installer (graphical) ...'
-    linux   /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent console=tty0 console=ttyMSM0,115200n8
+menuentry 'Install Proxmox VE (Radxa Dragon Q8B, Graphical)' --class debian --class gnu-linux --class gnu --class os {
+    echo    'Loading Proxmox VE installer for Radxa Dragon Q8B (graphical) ...'
+    linux   /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent console=tty0 console=ttyMSM0,115200n8 lsm=landlock,lockdown,yama,integrity,bpf,apparmor
     echo    'Loading initial ramdisk ...'
     initrd  /boot/initrd.img
     devicetree /boot/q8b/sc8280xp-radxa-dragon-q8b.dtb
 }
 
-menuentry 'Install Proxmox VE (Q8B, Automated)' --class debian --class gnu-linux --class gnu --class os {
+menuentry 'Install Proxmox VE (Radxa Dragon Q8B, Automated)' --class debian --class gnu-linux --class gnu --class os {
     echo    'Loading Proxmox VE Q8B Automatic Installer ...'
-    linux   /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent proxmox-start-auto-installer console=tty0 console=ttyMSM0,115200n8
+    linux   /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent proxmox-start-auto-installer console=tty0 console=ttyMSM0,115200n8 lsm=landlock,lockdown,yama,integrity,bpf,apparmor
     echo    'Loading initial ramdisk ...'
     initrd  /boot/initrd.img
     devicetree /boot/q8b/sc8280xp-radxa-dragon-q8b.dtb

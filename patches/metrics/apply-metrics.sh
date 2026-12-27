@@ -29,6 +29,19 @@ if os.path.exists(nodes):
         lines.insert(idx + 1, 'use PVE::Q8B::Metrics;')
         s = '\n'.join(lines)
         changed_api = True
+    if '$res->{cpuinfo}->{model}' not in s:
+        old = """        $res->{cpuinfo} = PVE::ProcFSTools::read_cpuinfo();\n"""
+        new = old + """
+        # Q8B: replace the generic "ARM part 0xd4b" with the official SoC name
+        if (($res->{cpuinfo}->{model} // '') =~ m/^ARM part 0xd4b/) {
+            $res->{cpuinfo}->{model} = 'Qualcomm Snapdragon 8cx Gen 3 (SC8280XP)';
+        }
+"""
+        if old in s:
+            s = s.replace(old, new, 1)
+            changed_api = True
+        else:
+            print("WARN: cpuinfo anchor not found in Nodes.pm", file=sys.stderr)
     if '$res->{q8b}' not in s:
         old = """        $res->{rootfs} = {
             total => $dinfo->{blocks},
