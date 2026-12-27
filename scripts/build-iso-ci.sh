@@ -195,5 +195,7 @@ xorriso -as mkisofs \
   -efi-boot-part --efi-boot-image -c '/boot/boot.cat' -e '/efi.img' -no-emul-boot -boot-load-size 16384 \
   -o "$ISO_OUT" "$TREE" >/dev/null 2>&1
 ls -la "$ISO_OUT"
+mkdir -p "$OUT/debs"
+cp -f "$DEBS"/*.deb "$OUT/debs/"
 ( cd "$OUT" && sha256sum "$(basename "$ISO_OUT")" | tee "$(basename "$ISO_OUT").sha256" )
 echo "BUILD_DONE"
