@@ -6,6 +6,13 @@
 # /usr/share/pve-manager/js/pve-q8b-metrics.js to be installed already.
 set -e
 
+# If pve-manager was built from source with the Q8B patch, the widget is already
+# bundled into pvemanagerlib.js and Nodes.pm is already patched -> nothing to do.
+if grep -q 'q8bMetrics' /usr/share/pve-manager/js/pvemanagerlib.js 2>/dev/null; then
+    echo "pve-manager already includes the Q8B metrics patch (source build); skipping"
+    exit 0
+fi
+
 python3 - <<'PY'
 import os, sys
 

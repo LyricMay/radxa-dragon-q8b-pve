@@ -149,6 +149,13 @@ ISQ="$WORK/installer-sq"
 rm -rf "$ISQ"
 unsquashfs -f -d "$ISQ" "$TREE/pve-installer.squashfs" >/dev/null
 python3 "$REPO/patches/installer/patch-installer.py" "$ISQ"
+# optional: overlay a source-built proxmox-installer deb (from build-pve-from-source.sh)
+PVE_SRC_DEBS="${PVE_SRC_DEBS:-$OUT/debs}"
+PINST_DEB="$(ls "$PVE_SRC_DEBS"/proxmox-installer_*_arm64.deb 2>/dev/null | head -1 || true)"
+if [ -n "$PINST_DEB" ]; then
+  echo "overlaying source-built $(basename "$PINST_DEB") into the installer rootfs"
+  dpkg-deb -x "$PINST_DEB" "$ISQ"
+fi
 mksquashfs "$ISQ" "$TREE/pve-installer.squashfs" -comp zstd -noappend -quiet -no-progress
 
 echo "=== 6. rebuild initrd (7.3.6 modules + Q8B firmware + patches) ==="
@@ -176,6 +183,15 @@ PK="$TREE/proxmox/packages"
 rm -f "$PK"/proxmox-kernel-7.0*.deb "$PK"/proxmox-kernel-7.0_*.deb "$PK"/proxmox-default-kernel_2.1.0_all.deb \
       "$PK"/proxmox-kernel-7.3.6*.deb "$PK"/q8b-pve-bsp_*.deb
 cp -f "$DEBS"/*.deb "$PK/"
+# optional: replace official pve-manager / proxmox-first-boot with source-built ones
+for pat in pve-manager proxmox-first-boot; do
+  d="$(ls "$PVE_SRC_DEBS"/${pat}_*.deb 2>/dev/null | head -1 || true)"
+  if [ -n "$d" ]; then
+    rm -f "$PK"/${pat}_*.deb
+    cp -f "$d" "$PK/"
+    echo "using source-built $(basename "$d")"
+  fi
+done
 # The PVE installer installs every *.deb in /proxmox/packages via dpkg, so the
 # Packages index is not strictly required; regenerate it when dpkg-scanpackages
 # is available to keep the directory a valid flat repo.

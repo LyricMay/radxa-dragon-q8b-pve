@@ -101,18 +101,35 @@ docs/kernel-audit.md       内核配置与官方 PVE arm64 内核的对比审计
 
 ## 构建
 
-### 源码构建（内核从源码编译）
+### PVE 源码构建（`.github/workflows/build-from-source.yml`）
 
-`scripts/build-kernel-from-source.sh` + `.github/workflows/build-from-source.yml`：
+在 arm64 Debian 13（trixie）容器里从 Proxmox 的 git 源码构建带 Q8B 补丁的 PVE 包，再用它们出 ISO：
+
+1. `scripts/build-pve-from-source.sh`
+   - 加 Proxmox 官方源（`pve` + `devel`）并安装构建依赖
+   - **pve-manager**（`proxmox/pve-manager` @ `ca3bcb0f…` = 9.3.1）：`patches/pve-manager/apply-source-patch.py`
+     打补丁（新增 `PVE/Q8B/Metrics.pm`、`PVE/API2/Nodes.pm` 的 `q8b` 字段、`www/manager6/q8b-metrics.js`
+     并加入 `JSSRC`，编进 `pvemanagerlib.js`），`make deb` 出 `pve-manager_9.3.1_all.deb`
+   - **proxmox-installer**（`proxmox/pve-installer` master = 9.2.14）：`patches/pve-installer/apply-source-patch.py`
+     给 `Proxmox/Install.pm` 打内核版本正则 + `--no-nvram` 补丁，`make deb` 出
+     `proxmox-installer_9.2.14_arm64.deb`（含 `proxmox-auto-install-assistant`、`proxmox-first-boot`）
+2. `scripts/build-iso-ci.sh`（`PVE_SRC_DEBS` 指向上面产出的 deb）
+   - `/proxmox/packages` 里的 `pve-manager`、`proxmox-first-boot` 换成源码构建的 deb
+   - `pve-installer.squashfs` 用源码构建的 `proxmox-installer` deb 覆盖安装器环境（`Install.pm` 即源码补丁版）
+   - 其余步骤（内核、initrd、grub、BSP deb、xorriso）同快速路径
+3. 发布 Release（tag `pve-src-N`，含 ISO + sha256 + 全部 deb）
+
+> 说明：`build-iso.yml` 是“官方 PVE 二进制包 + 已构建内核 deb”的快速路径（约 4 分钟）；
+> `build-from-source.yml` 是 PVE 源码路径（约 15–25 分钟，含 Rust 编译）。两条路径产出结构相同的 ISO。
+> 内核仍来自 Armbian 7.3.6-edge-sc8280xp 源码（`scripts/build-kernel-from-source.sh`，因为 PVE 官方 arm64 内核不支持 Q8B 的 DT/TC956x）。
+
+### 内核源码构建（`scripts/build-kernel-from-source.sh`）
+
 1. 拉取 `armbian/build`（默认固定到 2026-11-22 的 commit `c5a7ea8e…`，此时 `edge` = `7.3.6-edge-sc8280xp`）
 2. 把 `patches/kernel/q8b-pve.config.fragment`（vhost-net / virtio / vfio_platform）追加进 `config/kernel/linux-sc8280xp-edge.config`
 3. 运行 `./compile.sh kernel BOARD=radxa-dragon-q8b BRANCH=edge RELEASE=trixie KERNEL_CONFIGURE=no`
 4. `scripts/repack-kernel-deb.sh` 把产出的 `linux-image-edge-sc8280xp` + `linux-dtb-edge-sc8280xp` deb 重打包为
    `proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve_7.3.6-1q8b1_arm64.deb`
-5. 再用 `scripts/build-iso-ci.sh` 出 ISO，发布 Release（`src-build-N`）
-
-> 说明：当前默认的 `build-iso.yml` 走的是“官方 PVE ISO + 已构建内核 deb”的快速路径；
-> `build-from-source.yml` 是完整源码路径（内核 30–60 分钟），两条路径产出同一个 ISO 结构。
 
 - **CI（GitHub Actions）**：`.github/workflows/build-iso.yml`
   - 触发：`workflow_dispatch` 或推送 `v*` tag
