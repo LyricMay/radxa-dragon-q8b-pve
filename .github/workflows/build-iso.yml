@@ -42,7 +42,9 @@ jobs:
           PVE_ISO_URL: ${{ inputs.pve_iso_url || 'https://download.proxmox.com/iso/proxmox-ve_9.3-1-arm64.iso' }}
           OUT: ${{ github.workspace }}/out
           WORK: ${{ github.workspace }}/build
-        run: bash scripts/build-iso-ci.sh
+        run: |
+          sudo -E bash scripts/build-iso-ci.sh
+          sudo chown -R "$(id -u):$(id -g)" out build
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
