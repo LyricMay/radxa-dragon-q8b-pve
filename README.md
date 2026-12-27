@@ -16,7 +16,7 @@
 ## 发布（GitHub Releases）
 
 - **ISO**：[`v0.1.0`](https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/tag/v0.1.0)（在 Q8B 本机构建的 ISO，SHA256 `50ec17e1…`）
-- **CI 自动构建**：[`build-5`](https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/tag/build-5)（GitHub Actions 从官方 ISO + 内核 deb 自动构建，SHA256 见该 Release）
+- **CI 自动构建**：[`build-6`](https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/tag/build-6)（GitHub Actions 从官方 ISO + 内核 deb 自动构建，SHA256 见该 Release）
 - **内核包**：[`kernel-7.3.6-1q8b1`](https://github.com/LyricMay/radxa-dragon-q8b-pve/releases/tag/kernel-7.3.6-1q8b1)（`proxmox-kernel-7.3.6-edge-sc8280xp-q8b-pve_7.3.6-1q8b1_arm64.deb`）
 - 自动构建：`workflow_dispatch` 或推送 `v*` tag → 下载官方 ISO（校验 SHA256）+ 内核 deb → 打补丁 → 出 ISO + 3 个 deb + sha256 → 发布 Release
 
